@@ -25,4 +25,5 @@ _official_data/
 _paper/
 *.pt
 _tmp_*.py
+report/_report.html
 

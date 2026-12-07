@@ -3,7 +3,8 @@
 本仓库在 [ReChorus 2.0](https://github.com/THUwangcy/ReChorus) 基础上，复现了 SIGIR 2023 论文
 **Graph Transformer for Recommendation (GFormer)**，并在框架自带的两个数据集上与 3 个同类别算法做了统一协议的对比。
 
-> 报告：[report/GFormer_reproduction_report.md](report/GFormer_reproduction_report.md)
+> 报告：[report/GFormer_reproduction_report.md](report/GFormer_reproduction_report.md) ｜ PDF 版：[report/GFormer_reproduction_report.pdf](report/GFormer_reproduction_report.pdf)
+> 生成 PDF：`cd report && python md2html.py GFormer_reproduction_report.md _report.html`，再用 Chrome/Edge 打印为 PDF（A4，10 页）
 
 ## 1. 环境
 
