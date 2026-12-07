@@ -10,3 +10,19 @@ model/
 search.py
 *.pkl
 .vscode/
+# --- coursework artifacts (GFormer reproduction) ---
+data/lastfm/
+data/ifashion/
+data/Yelp/
+data/ML_1MTOPK/
+data/Grocery_sp50/
+data/Grocery_sp80/
+data/MovieLens_1M/ml-1m/
+data/**/*.log
+log/**/*.csv
+_official_run/
+_official_data/
+_paper/
+*.pt
+_tmp_*.py
+

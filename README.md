@@ -1,3 +1,6 @@
+> **课程作业说明（2026 秋 · 机器学习期末大作业）**
+> 本仓库在 ReChorus 2.0 基础上复现了 SIGIR'23 的 **GFormer**，并在框架自带的两个数据集上与 3 个同类别算法做了统一协议对比。
+> 新增代码、复现命令与结果说明见 **[README_GFormer.md](README_GFormer.md)**，完整报告见 **[report/GFormer_reproduction_report.md](report/GFormer_reproduction_report.md)**。
 ![logo](./docs/_static/logo2.0.png)
 ---
 
