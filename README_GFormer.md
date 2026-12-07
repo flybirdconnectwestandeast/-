@@ -4,8 +4,16 @@
 **Graph Transformer for Recommendation (GFormer)**，并在框架自带的两个数据集上与 3 个同类别算法做了统一协议的对比。
 
 > 报告：[report/GFormer_reproduction_report.md](report/GFormer_reproduction_report.md) ｜ PDF 版：[report/GFormer_reproduction_report.pdf](report/GFormer_reproduction_report.pdf)
-> 图：`report/figs/`（7 张，由 [report/make_figures.py](report/make_figures.py) 从实测数值生成，可重跑）
-> 生成 PDF：`cd report && python md2html.py GFormer_reproduction_report.md _report.html`，再用 Chrome/Edge 打印为 PDF（A4，10 页）
+> 图：`report/figs/`（**9 张**，由 [report/make_figures.py](report/make_figures.py) 从实测数值生成，可重跑）
+> 生成 PDF（13 页，含页脚页码）：
+> ```bash
+> cd report
+> python md2html.py GFormer_reproduction_report.md _report.html
+> "C:/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --disable-gpu \
+>   --no-pdf-header-footer --virtual-time-budget=15000 \
+>   --print-to-pdf="_raw.pdf" "file:///<abs>/report/_report.html"
+> python stamp_footer.py _raw.pdf GFormer_reproduction_report.pdf   # 页脚：标题 + 第 X 页 / 共 N 页
+> ```
 
 ## 1. 环境
 

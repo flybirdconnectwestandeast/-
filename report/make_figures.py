@@ -156,7 +156,55 @@ def fig_curves():
     fig.tight_layout(); fig.savefig(os.path.join(OUT, 'fig7_framework_curves.png'), dpi=220); plt.close(fig)
 
 
+def fig_sampler():
+    fig, axes = plt.subplots(1, 2, figsize=(8.2, 3.0))
+    # (a) 注意力取值多样性
+    ax = axes[0]
+    labels = ['训练后\n（正则把 sampler.pnn 压到 1e-7）', '重新初始化\n（官方默认 kaiming）']
+    vals = [138 / 123617 * 100, 38467 / 123625 * 100]
+    bars = ax.bar(labels, vals, color=[RED, GREEN], alpha=0.85, width=0.55)
+    for r, v in zip(bars, vals):
+        ax.annotate('%.2f%%' % v, (r.get_x() + r.get_width()/2, v), ha='center', va='bottom', fontsize=8)
+    ax.set_ylim(0, 38)
+    ax.set_ylabel('att_edge 不同取值占比（%）')
+    ax.set_title('(a) 理由采样的注意力几乎退化为常数', fontsize=9)
+    ax.grid(axis='y', ls=':', alpha=0.5); ax.set_axisbelow(True)
+    # (b) sampler.pnn 权重范数
+    ax = axes[1]
+    w = [3.1e-6, 0.45]
+    bars = ax.bar(['训练后', '初始化'], w, color=[RED, GREEN], alpha=0.85, width=0.55)
+    ax.set_yscale('log'); ax.set_ylim(1e-7, 2)
+    for r, v in zip(bars, w):
+        ax.annotate('%.1e' % v, (r.get_x() + r.get_width()/2, v), ha='center', va='bottom', fontsize=8)
+    ax.set_ylabel('|| sampler.pnn || (log)')
+    ax.set_title('(b) 采样器参数被 L2 正则压成“死参数”', fontsize=9)
+    ax.grid(axis='y', ls=':', alpha=0.5); ax.set_axisbelow(True)
+    fig.suptitle('图 8  创新点一：理由感知掩码为何不生效（诊断证据）', fontsize=10.5, y=0.99)
+    fig.tight_layout(rect=[0, 0, 1, 0.93])
+    fig.savefig(os.path.join(OUT, 'fig8_sampler_degeneracy.png'), dpi=220); plt.close(fig)
+
+
+def fig_nossl():
+    fig, ax = plt.subplots(figsize=(6.6, 3.2))
+    groups = ['Grocery', 'ML-1M']
+    full = [.5756, .7088]; nossl = [.5927, .7248]
+    err = [.5756 * 0.009, .7088 * 0.017]   # seed 0/1 极差（相对）
+    x = np.arange(2); w = 0.32
+    ax.bar(x - w/2, full, w, yerr=err, capsize=4, color=GREY, label='完整 GFormer')
+    ax.bar(x + w/2, nossl, w, yerr=[0, 0], color=GREEN, alpha=0.85, label='去掉两项对比 SSL')
+    for i, (a, b) in enumerate(zip(full, nossl)):
+        ax.annotate('%.4f' % a, (i - w/2, a), textcoords='offset points', xytext=(0, -14), ha='center', fontsize=7.5)
+        ax.annotate('%.4f' % b, (i + w/2, b), textcoords='offset points', xytext=(0, 6), ha='center', fontsize=7.5)
+        ax.annotate('+%.1f%%' % ((b / a - 1) * 100), (i, max(a, b) + 0.02), ha='center', fontsize=9, color=GREEN)
+    ax.set_xticks(x); ax.set_xticklabels(groups)
+    ax.set_ylim(0, 0.86); ax.set_ylabel('test HR@20')
+    ax.set_title('图 9  创新点二：去掉对比自监督反而更好（误差棒 = 两个 seed 的极差）', fontsize=9.5)
+    ax.grid(axis='y', ls=':', alpha=0.5); ax.set_axisbelow(True); ax.legend(fontsize=7.5, frameon=False, loc='upper left')
+    fig.tight_layout(); fig.savefig(os.path.join(OUT, 'fig9_no_ssl.png'), dpi=220); plt.close(fig)
+
+
 if __name__ == '__main__':
     fig_main(); fig_ablation(); fig_density(); fig_keeprate(); fig_degradation(); fig_reproduction(); fig_curves()
+    fig_sampler(); fig_nossl()
     for f in sorted(os.listdir(OUT)):
         print(' ', f, os.path.getsize(os.path.join(OUT, f)), 'bytes')
