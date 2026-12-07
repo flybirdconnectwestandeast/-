@@ -5,17 +5,24 @@ import html, re, sys, os
 INLINE_CODE = re.compile(r'`([^`]+)`')
 BOLD = re.compile(r'\*\*(.+?)\*\*')
 LINK = re.compile(r'\[([^\]]+)\]\(([^)]+)\)')
+IMG = re.compile(r'!\[([^\]]*)\]\(([^)]+)\)')
 
 def inline(text):
-    codes = []
+    codes, imgs = [], []
     def stash(m):
         codes.append(m.group(1))
         return '\u0000C%d\u0000' % (len(codes) - 1)
+    def stash_img(m):
+        imgs.append((m.group(1), m.group(2)))
+        return '\u0000I%d\u0000' % (len(imgs) - 1)
+    text = IMG.sub(stash_img, text)
     text = INLINE_CODE.sub(stash, text)
     text = html.escape(text, quote=False)
     text = BOLD.sub(r'<strong>\1</strong>', text)
     text = re.sub(r'(?<!\*)\*([^*\n]+)\*(?!\*)', r'<em>\1</em>', text)
     text = LINK.sub(lambda m: '<a href="%s">%s</a>' % (html.escape(m.group(2), quote=True), m.group(1)), text)
+    for i, (alt, src) in enumerate(imgs):
+        text = text.replace('\u0000I%d\u0000' % i, '<img src="%s" alt="%s"/>' % (html.escape(src, quote=True), alt))
     for i, c in enumerate(codes):
         text = text.replace('\u0000C%d\u0000' % i, '<code>%s</code>' % html.escape(c))
     return text
@@ -100,6 +107,7 @@ pre { background:#f6f6f6; border:1px solid #ddd; padding:8px; font-size:8.5pt; w
 blockquote { background:#f7f7f7; border-left:3px solid #bbb; padding:6px 10px; margin:8px 0; font-size:9.3pt; color:#333; }
 ul, ol { margin: 6px 0 6px 22px; } li { margin: 2px 0; }
 a { color:#0b57d0; text-decoration:none; word-break: break-all; }
+img { max-width: 100%; height: auto; display: block; margin: 10px auto; page-break-inside: avoid; }
 hr { border:none; border-top:1px solid #ccc; margin:12px 0; }
 '''
 
