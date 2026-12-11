@@ -12,7 +12,7 @@ from torch.utils.data import DataLoader
 from typing import Dict, List
 
 from utils import utils
-from models.BaseModel import BaseModel
+from models.BaseModel import BaseModel, GeneralModel
 
 
 class BaseRunner(object):
@@ -179,6 +179,42 @@ class BaseRunner(object):
 
 		model.train()
 		loss_lst = list()
+		if type(dataset)._get_feed_dict is GeneralModel.Dataset._get_feed_dict:
+			u_arr = np.asarray(dataset.data['user_id'], dtype=np.int64)
+			pos_arr = np.asarray(dataset.data['item_id'], dtype=np.int64)[:, None]
+			negs = dataset.data.get('neg_items', None)
+			if negs is not None and len(negs) > 0 and len(negs[0]) > 0:
+				i_arr = np.hstack([pos_arr, np.asarray(negs, dtype=np.int64)])
+			else:
+				i_arr = pos_arr
+			u_all = torch.from_numpy(u_arr).to(model.device)
+			i_all = torch.from_numpy(i_arr).to(model.device)
+			n_total = u_all.shape[0]
+			perm = torch.randperm(n_total, device=model.device)
+			for start in range(0, n_total, self.batch_size):
+				idx = perm[start:start + self.batch_size]
+				item_ids = i_all[idx]
+				indices = torch.argsort(torch.rand(item_ids.shape, device=model.device), dim=-1)
+				shuffled_items = torch.gather(item_ids, 1, indices)
+				batch = {
+					'user_id': u_all[idx],
+					'item_id': shuffled_items,
+					'batch_size': int(idx.shape[0]),
+					'phase': 'train',
+				}
+				model.optimizer.zero_grad()
+				out_dict = model(batch)
+				prediction = out_dict['prediction']
+				if len(prediction.shape) == 2:
+					restored_prediction = torch.empty_like(prediction)
+					restored_prediction.scatter_(1, indices, prediction)
+					out_dict['prediction'] = restored_prediction
+				loss = model.loss(out_dict)
+				loss.backward()
+				model.optimizer.step()
+				loss_lst.append(float(loss.detach().item()))
+			return float(np.mean(loss_lst))
+
 		dl = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers,
 						collate_fn=dataset.collate_batch, pin_memory=self.pin_memory)
 		for batch in tqdm(dl, leave=False, desc='Epoch {:<3}'.format(epoch), ncols=100, mininterval=1):
@@ -230,6 +266,43 @@ class BaseRunner(object):
 				 predictions like: [[1,3,4], [2,5,6]]
 		"""
 		dataset.model.eval()
+		if type(dataset)._get_feed_dict is GeneralModel.Dataset._get_feed_dict and not hasattr(dataset.model, 'inference'):
+			dev = dataset.model.device
+			u_arr = np.asarray(dataset.data['user_id'], dtype=np.int64)
+			t_arr = np.asarray(dataset.data['item_id'], dtype=np.int64)[:, None]
+			n_total = u_arr.shape[0]
+			predictions = None
+			with torch.no_grad():
+				if dataset.model.test_all:
+					all_negs = torch.arange(1, dataset.corpus.n_items, dtype=torch.long, device=dev).unsqueeze(0)
+					u_all = torch.from_numpy(u_arr).to(dev)
+					t_all = torch.from_numpy(t_arr).to(dev)
+					predictions = np.empty((n_total, dataset.corpus.n_items), dtype=np.float32)
+					for start in range(0, n_total, self.eval_batch_size):
+						end = min(start + self.eval_batch_size, n_total)
+						bs = end - start
+						i_batch = torch.cat([t_all[start:end], all_negs.expand(bs, -1)], dim=1)
+						batch = {'user_id': u_all[start:end], 'item_id': i_batch, 'batch_size': bs, 'phase': dataset.phase}
+						predictions[start:end] = dataset.model(batch)['prediction'].detach().cpu().numpy()
+				else:
+					neg_arr = np.asarray(dataset.data['neg_items'], dtype=np.int64)
+					i_all = torch.from_numpy(np.hstack([t_arr, neg_arr])).to(dev)
+					u_all = torch.from_numpy(u_arr).to(dev)
+					predictions = np.empty((n_total, i_all.shape[1]), dtype=np.float32)
+					for start in range(0, n_total, self.eval_batch_size):
+						end = min(start + self.eval_batch_size, n_total)
+						bs = end - start
+						batch = {'user_id': u_all[start:end], 'item_id': i_all[start:end], 'batch_size': bs, 'phase': dataset.phase}
+						predictions[start:end] = dataset.model(batch)['prediction'].detach().cpu().numpy()
+			if dataset.model.test_all:
+				rows, cols = list(), list()
+				for i, u in enumerate(dataset.data['user_id']):
+					clicked_items = [it for it in (dataset.corpus.train_clicked_set[u] | dataset.corpus.residual_clicked_set[u]) if it >= 1]
+					rows.extend([i] * len(clicked_items))
+					cols.extend(clicked_items)
+				predictions[rows, cols] = -np.inf
+			return predictions
+
 		predictions = list()
 		dl = DataLoader(dataset, batch_size=self.eval_batch_size, shuffle=False, num_workers=self.num_workers,
 						collate_fn=dataset.collate_batch, pin_memory=self.pin_memory)

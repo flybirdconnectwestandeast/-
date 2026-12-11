@@ -60,12 +60,35 @@ class LightGCNBase(object):
 		self.apply(self.init_weights)
 	
 	def _base_define_params(self):	
-		self.encoder = LGCNEncoder(self.user_num, self.item_num, self.emb_size, self.norm_adj, self.n_layers)
+		self.encoder = LGCNEncoder(self.user_num, self.item_num, self.emb_size, self.norm_adj, self.n_layers, self.device)
+		self._eval_all_embs = None
+
+	def train(self, mode: bool = True):
+		super().train(mode)
+		self._eval_all_embs = None
+		return self
+
+	def eval(self):
+		super().eval()
+		self._eval_all_embs = None
+		return self
+
+	def load_state_dict(self, state_dict, strict: bool = True):
+		self._eval_all_embs = None
+		return super().load_state_dict(state_dict, strict=strict)
 
 	def forward(self, feed_dict):
 		self.check_list = []
 		user, items = feed_dict['user_id'], feed_dict['item_id']
-		u_embed, i_embed = self.encoder(user, items)
+		is_train = feed_dict.get('phase', 'train') == 'train'
+		if is_train:
+			self._eval_all_embs = None
+			u_embed, i_embed = self.encoder(user, items)
+		else:
+			if self._eval_all_embs is None:
+				self._eval_all_embs = self.encoder.propagate_all()
+			u_all, i_all = self._eval_all_embs
+			u_embed, i_embed = u_all[user, :], i_all[items, :]
 
 		prediction = (u_embed[:, None, :] * i_embed).sum(dim=-1)  # [batch_size, -1]
 		u_v = u_embed.repeat(1,items.shape[1]).view(items.shape[0],items.shape[1],-1)
@@ -108,16 +131,17 @@ class LightGCNImpression(ImpressionModel, LightGCNBase):
 		return LightGCNBase.forward(self, feed_dict)
 
 class LGCNEncoder(nn.Module):
-	def __init__(self, user_count, item_count, emb_size, norm_adj, n_layers=3):
+	def __init__(self, user_count, item_count, emb_size, norm_adj, n_layers=3, device=None):
 		super(LGCNEncoder, self).__init__()
 		self.user_count = user_count
 		self.item_count = item_count
 		self.emb_size = emb_size
 		self.layers = [emb_size] * n_layers
 		self.norm_adj = norm_adj
+		dev = device if device is not None else torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
 		self.embedding_dict = self._init_model()
-		self.sparse_norm_adj = self._convert_sp_mat_to_sp_tensor(self.norm_adj).cuda()
+		self.sparse_norm_adj = self._convert_sp_mat_to_sp_tensor(self.norm_adj).to(dev)
 
 	def _init_model(self):
 		initializer = nn.init.xavier_uniform_
@@ -129,26 +153,28 @@ class LGCNEncoder(nn.Module):
 
 	@staticmethod
 	def _convert_sp_mat_to_sp_tensor(X):
-		coo = X.tocoo()
-		i = torch.LongTensor([coo.row, coo.col])
-		v = torch.from_numpy(coo.data).float()
-		return torch.sparse.FloatTensor(i, v, coo.shape)
+		coo = X.tocoo().astype(np.float32)
+		i = torch.from_numpy(np.vstack([coo.row, coo.col]).astype(np.int64))
+		v = torch.from_numpy(coo.data)
+		return torch.sparse_coo_tensor(i, v, torch.Size(coo.shape)).coalesce()
 
-	def forward(self, users, items):
+	def propagate_all(self):
 		ego_embeddings = torch.cat([self.embedding_dict['user_emb'], self.embedding_dict['item_emb']], 0)
 		all_embeddings = [ego_embeddings]
 
-		for k in range(len(self.layers)):
+		for _ in range(len(self.layers)):
 			ego_embeddings = torch.sparse.mm(self.sparse_norm_adj, ego_embeddings)
-			all_embeddings += [ego_embeddings]
+			all_embeddings.append(ego_embeddings)
 
 		all_embeddings = torch.stack(all_embeddings, dim=1)
 		all_embeddings = torch.mean(all_embeddings, dim=1)
 
 		user_all_embeddings = all_embeddings[:self.user_count, :]
 		item_all_embeddings = all_embeddings[self.user_count:, :]
+		return user_all_embeddings, item_all_embeddings
 
+	def forward(self, users, items):
+		user_all_embeddings, item_all_embeddings = self.propagate_all()
 		user_embeddings = user_all_embeddings[users, :]
 		item_embeddings = item_all_embeddings[items, :]
-
 		return user_embeddings, item_embeddings

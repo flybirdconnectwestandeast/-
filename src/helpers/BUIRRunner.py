@@ -13,6 +13,7 @@ from torch.utils.data import DataLoader
 from utils import utils
 from models.BaseModel import BaseModel
 from helpers.BaseRunner import BaseRunner
+from helpers.GFormerRunner import build_fast_train_tensors
 
 
 class BUIRRunner(BaseRunner):
@@ -24,6 +25,28 @@ class BUIRRunner(BaseRunner):
 
         model.train()
         loss_lst = list()
+        fast_tensors = build_fast_train_tensors(dataset)
+        if fast_tensors is not None:
+            u_all, i_all = fast_tensors
+            n_total = u_all.shape[0]
+            perm = torch.randperm(n_total, device=model.device)
+            for start in range(0, n_total, self.batch_size):
+                idx = perm[start:start + self.batch_size]
+                batch = {
+                    'user_id': u_all[idx],
+                    'item_id': i_all[idx],
+                    'batch_size': int(idx.shape[0]),
+                    'phase': 'train',
+                }
+                model.optimizer.zero_grad()
+                out_dict = model(batch)
+                loss = model.loss(out_dict)
+                loss.backward()
+                model.optimizer.step()
+                model._update_target()
+                loss_lst.append(float(loss.detach().item()))
+            return float(np.mean(loss_lst))
+
         dl = DataLoader(dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers,
                         collate_fn=dataset.collate_batch, pin_memory=self.pin_memory)
         for batch in tqdm(dl, leave=False, desc='Epoch {:<3}'.format(epoch), ncols=100, mininterval=1):

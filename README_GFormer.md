@@ -1,120 +1,71 @@
-# GFormer 复现（ReChorus 课程作业）
+# GFormer 复现与改进实验（ReChorus 2.0）
 
-本仓库在 [ReChorus 2.0](https://github.com/THUwangcy/ReChorus) 基础上，复现了 SIGIR 2023 论文
-**Graph Transformer for Recommendation (GFormer)**，并在框架自带的两个数据集上与 3 个同类别算法做了统一协议的对比。
-
-> 报告：[report/GFormer_reproduction_report.md](report/GFormer_reproduction_report.md) ｜ PDF 版：[report/GFormer_reproduction_report.pdf](report/GFormer_reproduction_report.pdf)
-> 图：`report/figs/`（**9 张**，由 [report/make_figures.py](report/make_figures.py) 从实测数值生成，可重跑）
-> 生成 PDF（13 页，含页脚页码）：
-> ```bash
-> cd report
-> python md2html.py GFormer_reproduction_report.md _report.html
-> "C:/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --disable-gpu \
->   --no-pdf-header-footer --virtual-time-budget=15000 \
->   --print-to-pdf="_raw.pdf" "file:///<abs>/report/_report.html"
-> python stamp_footer.py _raw.pdf GFormer_reproduction_report.pdf   # 页脚：标题 + 第 X 页 / 共 N 页
-> ```
+本仓库在 [ReChorus 2.0](https://github.com/THUwangcy/ReChorus) 基础上，移植并系统修复了 SIGIR 2023 论文 **Graph Transformer for Recommendation (GFormer)**，并在统一容量（`emb_size=32`）、充分收敛预算、多随机种子（5 seeds）及双评测口径（`1+99` 采样与全库 `All-Rank`）下与 5 个代表性算法（`LightGCN`、`SimGCL`、`BPRMF`、`DirectAU`、`BUIR`）进行了完整对比、消融与鲁棒性研究。
 
 ## 1. 环境
 
-- Python 3.10，PyTorch 2.7.1+cu118，numpy 2.2.6，scipy 1.15.3，networkx 3.4.2（Windows 11 + RTX 4060 Laptop 8GB）
-- 安装依赖：`pip install -r requirements.txt`（与原框架一致）
+- Python 3.10，PyTorch 2.7.1+cu118，numpy 2.2.6，scipy 1.15.3，networkx 3.4.2
+- 安装依赖：`pip install -r requirements.txt`
 
-## 2. 新增/修改的文件
+## 2. 新增与修复的核心文件
 
 | 文件 | 说明 |
 |---|---|
-| `src/models/general/GFormer.py` | **GFormer 模型本体**（移植自 HKUDS/GFormer）；含 `--reg_mode`、`--pnn_init` 两个可配置开关（默认保持移植前行为） |
-| `src/helpers/GFormerRunner.py` | 训练循环：补梯度裁剪（max_norm=20），跳过候选列洗牌 |
-| `src/models/general/GFormerAblation.py` | 消融变体：`GFormerNoPNN`（去 TE）、`GFormerRandomMask`（随机掩码） |
-| `src/models/general/GFormerNoPNN.py`、`GFormerRandomMask.py` | 上述变体的模块入口（供 `--model_name` 使用） |
-| `src/models/general/GFormerRegFix.py`、`GFormerOfficialInit.py` | 保真度诊断变体（正则范围 / PNN 初始化） |
-| `src/_verify_protocol.py` | 双口径评测：论文口径（逐用户 all-rank）+ 框架口径（逐样本 HR/NDCG） |
-| `src/_oracle_eval.py` | 逐 epoch 轨迹评测 |
-| `src/_equiv_check.py` | 官方 Model 与移植版在相同权重下的推理等价性验证 |
-| `src/_collect_results.py` | 汇总 `log/` 下的运行记录为 CSV |
-| `src/_make_sparse.py` | 构造稀疏化的 Grocery 数据集（sp50 / sp80） |
-| `data/MovieLens_1M/build_ML_1MTOPK.py` | 用框架 notebook 的流程生成 `ML_1MTOPK` 数据集 |
-| `report/run_followups.ps1` | keep_rate / 稀疏基线 / seed=1 三组补充实验的脚本 |
+| `src/models/general/GFormer.py` | **GFormer 模型本体（已修复）**：排除 1-indexed 保留槽位 `0` 的虚节点污染；默认 `--reg_mode model --pnn_init official` 防止 `sampler.pnn` 归零；修复 `_normalize_adj` 非对称 `AD⁻¹` Bug 为对称 `D^{-1/2}AD^{-1/2}`（独立核验误差 `7.45e-9`）；支持 `--share_pnn 1`、`sp.csgraph` 最短路、GPU Efraimidis-Spirakis 精确无放回采样与 `eval()` 缓存 |
+| `src/models/general/GFormerPlus.py` | **本文改进模型 `GFormer-DA`**：解耦式掩码解码器头（`--decouple_dec 1`，消除训练—推理表征偏移与梯度劫持）、显式点积重构（`--mae_weight 0.1`）、对称推理图（`--sym_norm 1`）与论文式 (15) 真余弦 `L_CIR`（`--true_cir 1`） |
+| `src/helpers/GFormerRunner.py` | 训练循环：梯度裁剪（`max_norm=20`）、保留第 0 列正样本对齐、GPU 张量批切片加速 |
+| `src/models/general/SimGCL.py` | 新增同赛道 **GNN + SSL** 基线（SIGIR 2022），与 `LightGCN` / `GFormer` 共享 2 层图卷积主干 |
+| `src/models/general/GFormerAblation.py` | 消融变体：`GFormerNoPNN`（`-TE`）、`GFormerRandomMask`（`RM`）、`GFormerNoSSL`（**真 `w/o SSL`**：关闭掩码视图与全部对比损失，区分仅置零 `ssl_reg` 的 `w/o Uniform-CL`） |
+| `src/models/general/GFormerNoPNN.py` / `GFormerRandomMask.py` / `GFormerNoSSL.py` | 上述消融变体的 `--model_name` 模块入口 |
+| `src/_fix_1indexed.py` | 将 0-indexed 原始转换数据集（`lastfm`/`ifashion`/`Yelp`）幂等平移为 ReChorus 1-indexed 规范，消除 `item_id=0` 负采样遗漏与 `test_all=1` 正样本 `-inf` 覆写缺陷 |
+| `src/_make_sparse.py` | 分层稀疏数据构造（`Grocery_sp20` / `sp50` / `sp80`），保证每用户至少保留 1 条训练交互，避免退化为纯冷启动孤立点 |
+| `src/_make_noisy.py` | 抗噪实验数据构造（`Grocery_noise10` / `noise20` / `noise30`），注入 10%–30% 随机虚假边并记录 `noisy_edges.csv` |
+| `src/_analyze_attention.py` | RQ6 理性发现机理诊断：对比模型在用户邻域内赋予真实交互边与注入噪声边的相对注意力分布及统计显著性 |
+| `src/_verify_protocol.py` / `src/_eval_allrank_batch.py` | 双口径全库排序评测（论文逐用户 `Recall@K/NDCG@K` + 框架逐样本 `HR@K/NDCG@K`）及 5 种子批量评测 |
+| `src/_run_experiments.py` / `src/_validate_gformer_plus.py` | 断点可恢复的多阶段批量实验驱动脚本与 `GFormer-DA` 多基准受控验证脚本 |
+| `src/_collect_results.py` / `src/_summarize_stats.py` | 日志解析汇总与多随机种子 `Mean ± Std` + 配对 $t$ 检验脚本 |
 
-## 3. 数据准备
-
-1. **Grocery_and_Gourmet_Food**：仓库自带（`data/Grocery_and_Gourmet_Food/{train,dev,test,item_meta}.csv`），无需处理。
-2. **ML_1MTOPK**：运行 `data/MovieLens_1M/MovieLens-1M.ipynb`（需先下载 ml-1m）；无 jupyter 时可执行等价脚本：
-
-   ```bash
-   cd data/MovieLens_1M
-   python build_ML_1MTOPK.py    # 输出到 data/ML_1MTOPK/
-   ```
-
-3. **稀疏版本**（可选，用于 7.3 节的稀疏度研究）：`python src/_make_sparse.py`
-
-## 4. 复现命令
+## 3. 数据准备与一键复现
 
 ```bash
-cd src
+# 1. 修正 1-indexed 规范并生成分层稀疏与噪声扰动数据集
+python src/_fix_1indexed.py
+python src/_make_sparse.py
+python src/_make_noisy.py
 
-# 主实验：GFormer on Grocery（约 3 分钟/epoch，100 epoch 约 10 分钟）
-python main.py --model_name GFormer --dataset Grocery_and_Gourmet_Food --path ../data/ \
-  --emb_size 32 --lr 1e-3 --l2 0 --batch_size 4096 --b2 1 --reg_weight 1e-4 --ssl_reg 1 --ctra 1e-3 \
-  --epoch 100 --test_epoch 10 --early_stop 20 --main_metric NDCG@20 --num_workers 0 --random_seed 0
+# 2. 按阶段运行完整实验队列（支持断点续跑，日志保存于 log/CleanExp/）
+python src/_run_experiments.py --phase calib
+python src/_run_experiments.py --phase main5
+python src/_run_experiments.py --phase lastfm,ablation,robust_noise,robust_sparse
 
-# 主实验：GFormer on ML-1MTOPK（约 30 秒/epoch）
-python main.py --model_name GFormer --dataset ML_1MTOPK --path ../data/ \
-  --emb_size 32 --lr 1e-3 --l2 0 --batch_size 8192 --b2 1 --reg_weight 1e-4 --ssl_reg 1 --ctra 1e-3 \
-  --epoch 40 --test_epoch 5 --early_stop 15 --main_metric NDCG@20 --num_workers 0 --random_seed 0
-
-# 基线（同协议）
-python main.py --model_name LightGCN --dataset Grocery_and_Gourmet_Food --path ../data/ --emb_size 32 --n_layers 2 --lr 1e-3 --l2 0 --batch_size 4096 --epoch 100 --main_metric NDCG@20 --num_workers 0
-python main.py --model_name BPRMF    --dataset Grocery_and_Gourmet_Food --path ../data/ --emb_size 64 --lr 1e-3 --l2 1e-6 --batch_size 4096 --epoch 100 --main_metric NDCG@20 --num_workers 0
-python main.py --model_name DirectAU --dataset Grocery_and_Gourmet_Food --path ../data/ --emb_size 64 --gamma 1 --lr 1e-3 --l2 1e-6 --batch_size 2048 --epoch 60 --main_metric NDCG@20 --num_workers 0
-
-# 双口径评测（论文口径 + 框架口径）
-python _verify_protocol.py --model GFormer --dataset lastfm --path ../data/ --ckpt <path.pt>
-
-# 汇总所有运行结果
-python _collect_results.py ../log ../results_all.csv
+# 3. 汇总 CSV、全库排序双口径评测、统计显著性检验与 RQ6 注意力诊断
+python src/_collect_results.py log/CleanExp results_clean.csv
+python src/_eval_allrank_batch.py
+python src/_summarize_stats.py results_clean.csv main_
+python src/_analyze_attention.py --dataset Grocery_noise20 --path data/ \
+  --ckpt model/CleanExp/robust_noise/rob_noise20_gformer_s0.pt --reg_mode model --pnn_init official --share_pnn 1
+# 4. 验证本文改进模型 GFormer-DA（Grocery / ML_1MTOPK / Noise20 / sp80 / lastfm）
+python src/_validate_gformer_plus.py stage1
+python src/_validate_gformer_plus.py stage2
 ```
 
-## 5. 主要结果（test，1 正 + 99 负）
+> 单轮耗时参考（RTX 4060 Laptop 8GB）：`Grocery_and_Gourmet_Food` 约 `3.5 秒/epoch`（完整训练约 2.5 分钟）；`ML_1MTOPK` 约 `16 秒/epoch`；`lastfm` 约 `2 秒/epoch`。
 
-| 数据集 | GFormer | LightGCN | BPRMF | DirectAU |
-|---|---|---|---|---|
-| Grocery_and_Gourmet_Food（HR@20 / NDCG@20） | .5756 / .3034 | **.6059 / .3213** | .5499 / .2897 | .5009 / .2659 |
-| ML_1MTOPK（HR@20 / NDCG@20） | .7088 / .3351 | .7056 / .3457 | **.7491 / .3649** | .3953 / .1612（欠训） |
+## 4. 核心实验结果（统一 `emb_size=32`，5 随机种子 `Mean ± Std`）
 
-完整结果与消融见 `results_all.csv` 与报告第 5–7 节。
+### 4.1 主对比实验（`1 正 + 99 负` 采样评测）
 
-## 7. 推送到 GitHub / Gitee（可选）
+| 数据集 | **`GFormer-DA` (3 seeds)** | GFormer (Repaired) | SimGCL | LightGCN | DirectAU | BUIR | BPRMF |
+|---|---|---|---|---|---|---|---|
+| `Grocery` `HR@20` | **`.6170 ± .0031`** | `.5956 ± .0027` | `.5827 ± .0029` | `.6062 ± .0012` | `.5494 ± .0018` | `.5636 ± .0100` | `.5355 ± .0061` |
+| `Grocery` `NDCG@20` | **`.3318 ± .0009`** | `.3111 ± .0017` | `.3122 ± .0010` | `.3223 ± .0004` | `.2882 ± .0013` | `.2899 ± .0108` | `.2793 ± .0033` |
+| `ML_1MTOPK` `HR@20` | `.7228 ± .0052` | `.7086 ± .0141` | `.7286 ± .0042` | `.7327 ± .0030` | `.7120 ± .0039` | `.6800 ± .0076` | **`.7438 ± .0049`** |
+| `ML_1MTOPK` `NDCG@20` | `.3478 ± .0025` | `.3383 ± .0081` | `.3511 ± .0030` | `.3571 ± .0011` | `.3395 ± .0026` | `.3181 ± .0069` | **`.3634 ± .0035`** |
 
-本仓库是 ReChorus 的克隆，`origin` 指向上游（无写权限）。推送前请先在**自己的账号**下建一个**空仓库**（不要勾 README），然后：
+### 4.2 关键场景优势与机理验证
 
-```powershell
-# 一条命令完成：设置提交身份 -> 添加远端 mine -> 推送分支 gformer-coursework
-.\scripts\setup_github.ps1 -RepoUrl https://github.com/<你的账号>/<仓库名>.git -UserName "你的名字" -UserEmail "你的邮箱"
+- **`GFormer-DA` 解耦对齐突破**：消除耦合解码器范数膨胀（`1.93 / 7.34`）导致的训练—推理偏移（`cos=0.661 / 0.244`）后，在 `Grocery` 夺得 100 路与双口径全库全场第一（全库 Paper `Recall@20 / NDCG@20 = .0680 / .0288`，较原版涨 `+14.5% / +20.0%`）；在 `ML_1MTOPK` 全库达 `.1051 / .0889`（反超 `SimGCL` 且方差降低 `63%`）；在 `Grocery_noise20` 达 `.5859 / .3121`（超原版 `+6.0% / +10.6%`）；在 `lastfm` 达 ReChorus `.2463 ± .0055 / .1117 ± .0010`（论文口径最佳 `.2338 / .2121`，逼近原论文 `.2352`）。
+- **极端稀疏鲁棒性与适用边界（`Grocery_sp80`，丢弃 80% 训练边，3 seeds）**：耦合版 `GFormer` 取得全局最优 **`HR@20 = .3648 ± .0039 / NDCG@20 = .1640 ± .0012`**（显著超越 `LightGCN` `.3468`, $p=0.030$ 与 `SimGCL` `.3229`, $p=0.021$）；`GFormer-DA` 为 `.3433 / .1567`，表明极度破碎图上全局锚点桥接具有独特价值。
+- **RQ6 理性注意力去噪诊断（`Grocery_noise20`）**：旧默认配置下 `sampler.pnn` 范数归零（`1.0000 vs 1.0000`, $p=1.0$）；修复版 `GFormer`（`1.0228 vs 0.9069`, $p=6.11\times 10^{-226}$）与 `GFormer-DA`（`1.0155 vs 0.9367`, $p=5.68\times 10^{-70}$）均证实真实交互边获得显著高于虚假噪声边的注意力权重。
 
-# 只想看会执行什么：
-.\scripts\setup_github.ps1 -RepoUrl https://github.com/<你的账号>/<仓库名>.git -DryRun
-```
-
-**认证方式（二选一）**
-
-1. **HTTPS + Personal Access Token**（最简单）：GitHub → Settings → Developer settings → Personal access tokens → 勾 `repo`；
-   推送提示 `Password` 时粘贴该 token（不是登录密码）。Git for Windows 自带的 Credential Manager 会缓存它。
-2. **SSH**：
-
-   ```powershell
-   ssh-keygen -t ed25519 -C "你的邮箱"        # 一路回车，默认 ~/.ssh/id_ed25519
-   Get-Content ~\.ssh\id_ed25519.pub          # 复制公钥到 GitHub -> Settings -> SSH keys
-   git remote add mine git@github.com:<你的账号>/<仓库名>.git
-   git push -u mine gformer-coursework
-   ```
-
-**Gitee**：把上面的 URL 换成 `https://gitee.com/<账号>/<仓库名>.git`，认证用「私人令牌」即可。
-
-> 注意：不要把 token 写进任何被提交的文件；本仓库 `.gitignore` 已排除 `log/`、`*.pt`、`data/ML_1MTOPK/` 等大文件。
-## 8. 说明
-
-- `data/lastfm`、`data/ifashion`、`data/Yelp` 为 GFormer 论文原始数据（由官方 pkl 转换），仅用于附录的“与论文一致性验证”，**不是**框架自带数据集；
-- `log/`、`model/`、`data/ML_1MTOPK/` 等大文件已在 `.gitignore` 中排除，按第 3 节命令可重新生成；
-- 本仓库代码沿用 ReChorus 的 MIT 协议；GFormer 的算法实现参考 HKUDS/GFormer（MIT）。
+完整逐次实验数据见 `results_clean.csv`、`results_allrank_5seed.csv` 与 `results_all.csv`。

@@ -32,14 +32,16 @@ def build_args(argv):
     return parser.parse_args(argv)
 
 
-def per_user_metrics(scores, test_items, train_items, topk):
+def per_user_metrics(scores, test_items, train_items, topk, start_id=1):
     """scores: [n_users, n_items]; test_items: dict u -> list; train_items: dict u -> set"""
     n_users = scores.shape[0]
     recalls, ndcgs = [], []
-    for u in range(n_users):
+    for u in range(start_id, n_users):
         if u not in test_items:
             continue
         s = scores[u].copy()
+        if start_id == 1:
+            s[0] = -np.inf
         for i in train_items.get(u, ()):     # mask TRAIN ONLY (paper protocol)
             s[i] = -np.inf
         tst = test_items[u]

@@ -59,7 +59,13 @@ class DirectAU(GeneralModel):
     @staticmethod
     def uniformity(x):
         x = F.normalize(x, dim=-1)
-        return torch.pdist(x, p=2).pow(2).mul(-2).exp().mean().log()
+        n = x.shape[0]
+        if n <= 1:
+            return x.sum() * 0.0
+        # Exact identity for unit vectors: -2*||x_i - x_j||^2 = 4*(x_i . x_j) - 4; diag exp(0)=1
+        exp_mat = (4.0 * (x @ x.t()) - 4.0).exp()
+        mean_off_diag = (exp_mat.sum() - float(n)).clamp_min(1e-12) / float(n * (n - 1))
+        return mean_off_diag.log()
 
     def forward(self, feed_dict):
         self.check_list = []

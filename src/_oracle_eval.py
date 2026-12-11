@@ -57,6 +57,9 @@ def main():
         test_items.setdefault(int(u), []).append(int(i))
     train_items = {u: set(v) for u, v in corpus.train_clicked_set.items()}
 
+    has_zero = (0 in train_items and len(train_items[0]) > 0) or any(0 in v for v in train_items.values())
+    start_id = 0 if has_zero else 1
+
     def paper_metrics(Ks=(10, 20, 40)):
         model.eval()
         with torch.no_grad():
@@ -67,6 +70,8 @@ def main():
             recs, ndcgs = [], []
             for u, tst in test_items.items():
                 sc = s[u].copy()
+                if start_id == 1:
+                    sc[0] = -np.inf
                 if train_items.get(u):
                     sc[list(train_items[u])] = -np.inf
                 top = np.argpartition(-sc, k - 1)[:k]
