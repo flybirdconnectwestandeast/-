@@ -15,15 +15,21 @@ data/lastfm/
 data/ifashion/
 data/Yelp/
 data/ML_1MTOPK/
+data/Grocery_sp20/
 data/Grocery_sp50/
 data/Grocery_sp80/
+data/Grocery_noise10/
+data/Grocery_noise20/
+data/Grocery_noise30/
 data/MovieLens_1M/ml-1m/
 data/**/*.log
-log/**/*.csv
+log/
 _official_run/
 _official_data/
 _paper/
 *.pt
 _tmp_*.py
 report/_report.html
+report/_sigir.html
+report/_raw*.pdf
 
