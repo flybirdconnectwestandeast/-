@@ -3,7 +3,7 @@
 > **摘要**：本文在 ReChorus 2.0 中完整复现了 SIGIR 2023 论文 **GFormer**，在 `Grocery_and_Gourmet_Food`、`ML_1MTOPK` 与 `lastfm` 上与 5 个同类别推荐模型开展了 5 种子、100 路与全库双口径对比，并与官方独立 PyTorch 源码完成跨框架对照。复现结果与原论文高度一致：`lastfm` 论文口径对齐 Table 2，消融趋势、极端稀疏（`sp80`）优势及边级去噪注意力（`p=6.1e-226`）均与原论文吻合。针对复现暴露的耦合解码表征偏移，提出解耦对齐改进模型 **`GFormer-DA`**，双数据集 5 种子与 2×2 隔离实验证实其将训练—推理余弦相似度由 `0.7242 / 0.0663` 升至 `0.9814 / 0.9958`，在 `Grocery` 夺得双口径第一，在 `ML_1MTOPK` 根治早停崩溃且方差降 `67%~73%`。
 >
 > **原始论文**：Chaoliu Li et al. *Graph Transformer for Recommendation*. SIGIR 2023. arXiv:2306.02330.
-> **代码仓库（GitHub，含 README）**：`[请填写小组 GitHub 仓库链接]`
+> **代码仓库（GitHub，含 README）**：[https://github.com/flybirdconnectwestandeast/-](https://github.com/flybirdconnectwestandeast/-)
 > **关键词**：推荐系统；图协同过滤；图 Transformer；自监督学习；解耦掩码自编码；ReChorus 2.0
 
 ## 1. 背景介绍与选题动机

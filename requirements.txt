@@ -1,12 +1,17 @@
-python==3.10.4
-torch==1.12.1
-cudatoolkit==10.2.89
-numpy==1.22.3
-ipython==8.10.0
-jupyter==1.0.0
-tqdm==4.66.1
-pandas==1.4.4
-scikit-learn==1.1.3
-scipy==1.7.3
-pickle
-yaml
+# Verified environment: Python 3.10.21 + PyTorch 2.7.1+cu118 (CUDA 11.8)
+# For GPU support, install PyTorch first according to your CUDA version:
+#   pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu118
+# Then install the remaining dependencies:
+#   pip install -r requirements.txt
+torch>=2.0.0
+numpy>=1.24.0
+pandas>=2.0.0
+scipy>=1.11.0
+scikit-learn>=1.3.0
+tqdm>=4.66.0
+PyYAML>=6.0
+networkx>=3.0
+matplotlib>=3.8.0
+# Optional: only needed to re-render PDF reports via report/*.py
+pypdf>=4.0.0
+reportlab>=4.0.0

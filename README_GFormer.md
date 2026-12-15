@@ -2,10 +2,20 @@
 
 本仓库在 [ReChorus 2.0](https://github.com/THUwangcy/ReChorus) 基础上，移植并系统修复了 SIGIR 2023 论文 **Graph Transformer for Recommendation (GFormer)**，并在统一容量（`emb_size=32`）、充分收敛预算、多随机种子（5 seeds）及双评测口径（`1+99` 采样与全库 `All-Rank`）下与 5 个代表性算法（`LightGCN`、`SimGCL`、`BPRMF`、`DirectAU`、`BUIR`）进行了完整对比、消融与鲁棒性研究。
 
-## 1. 环境
+## 1. 环境与依赖安装
 
-- Python 3.10，PyTorch 2.7.1+cu118，numpy 2.2.6，scipy 1.15.3，networkx 3.4.2
-- 安装依赖：`pip install -r requirements.txt`
+已验证运行环境：
+- **Python 3.10.21**，**PyTorch 2.7.1+cu118**（CUDA 11.8）
+- `numpy 2.2.6`、`pandas 2.3.3`、`scipy 1.15.3`、`scikit-learn 1.7.2`、`tqdm 4.70.1`、`PyYAML 6.0.3`、`networkx 3.4.2`、`matplotlib 3.10.9`
+- 可选（仅重新编译报告 PDF 时需要）：`pypdf 7.3.0`、`reportlab 5.1.0`
+
+```bash
+# 推荐：先按本机 CUDA 版本安装 PyTorch（以 CUDA 11.8 为例；CPU 环境可跳过此行）
+pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu118
+
+# 再安装其余全部依赖（已移除原仓库不可 pip 安装的 conda/标准库条目）
+pip install -r requirements.txt
+```
 
 ## 2. 仓库目录分层与核心文件
 
@@ -53,8 +63,30 @@ ReChorus/
 
 ## 3. 数据准备与一键复现
 
+### 3.1 原始数据获取与目录构建
+
+为控制 GitHub 仓库体积，`.gitignore` 已排除体量较大的衍生与外部数据目录，各基准数据集的获取与构建方式如下：
+
+1. **`Grocery_and_Gourmet_Food`（框架自带，已随仓库附带）**
+   - 直接位于 `data/Grocery_and_Gourmet_Food/{train,dev,test}.csv`，克隆后即可开箱运行。
+2. **`ML_1MTOPK`（框架自带 MovieLens-1M 衍生基准）**
+   - 从 GroupLens 下载原始压缩包：[ml-1m.zip](https://files.grouplens.org/datasets/movielens/ml-1m.zip)；
+   - 解压使 `ratings.dat` 与 `movies.dat` 位于 `data/MovieLens_1M/ml-1m/ml-1m/`（即 `data/MovieLens_1M/ml-1m/ml-1m/ratings.dat`）；
+   - 执行构建脚本自动生成 `data/ML_1MTOPK/{train,dev,test}.csv` 与 `item_meta.csv`（6,032 用户 / 3,125 物品 / 568,761 训练交互）：
+     ```bash
+     python data/MovieLens_1M/build_ML_1MTOPK.py
+     ```
+3. **`lastfm`（可选，用于复现原论文 Table 2 跨框架对照）**
+   - 从原论文官方仓库 [HKUDS/GFormer](https://github.com/HKUDS/GFormer) 获取 `Datasets/lastfm/{trnMat,tstMat}.pkl`，按 [data/README.md](data/README.md) 的 `user_id \t item_id \t time` 格式导出至 `data/lastfm/{train,dev,test}.csv`；
+   - 运行 `python src/_fix_1indexed.py` 确保严格满足 ReChorus 1-indexed 编码规范。
+4. **分层稀疏与噪声鲁棒数据集（`Grocery_sp20/50/80`、`Grocery_noise10/20/30`）**
+   - 直接由仓库自带的 `Grocery_and_Gourmet_Food` 通过下方脚本一键生成。
+
+### 3.2 一键复现命令
+
 ```bash
-# 1. 修正 1-indexed 规范并生成分层稀疏与噪声扰动数据集
+# 1. 构建 ML_1MTOPK（需先按 3.1 节放置 ml-1m 原始文件），并生成稀疏/噪声数据集与 1-indexed 校验
+python data/MovieLens_1M/build_ML_1MTOPK.py
 python src/_fix_1indexed.py
 python src/_make_sparse.py
 python src/_make_noisy.py
@@ -65,11 +97,12 @@ python src/_run_experiments.py --phase main5
 python src/_run_experiments.py --phase lastfm,ablation,robust_noise,robust_sparse
 
 # 3. 汇总 CSV、全库排序双口径评测、统计显著性检验与 RQ6 注意力诊断
-python src/_collect_results.py log/CleanExp results_clean.csv
+python src/_collect_results.py log results_clean.csv
 python src/_eval_allrank_batch.py
 python src/_summarize_stats.py results_clean.csv main_
 python src/_analyze_attention.py --dataset Grocery_noise20 --path data/ \
   --ckpt model/CleanExp/robust_noise/rob_noise20_gformer_s0.pt --reg_mode model --pnn_init official --share_pnn 1
+
 # 4. 验证本文改进模型 GFormer-DA（Grocery / ML_1MTOPK / Noise20 / sp80 / lastfm）
 python src/_validate_gformer_plus.py stage1
 python src/_validate_gformer_plus.py stage2
