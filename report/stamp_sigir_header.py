@@ -19,7 +19,7 @@ DST = sys.argv[2] if len(sys.argv) > 2 else 'GFormer_reproduction_report_sigir.p
 
 VENUE = "ReChorus 2.0 推荐系统研究报告（SIGIR '23 复现与改进）"
 SHORT_TITLE = '基于 ReChorus 的 GFormer 复现与解耦对齐改进研究'
-SHORT_AUTHORS = '成员 1 & 成员 2'
+SHORT_AUTHORS = '李斯昊 & 邓宇鹏'
 FOOTNOTE_P1 = "推荐系统课程实验报告 · 参考 ACM SIGIR '23 (sigconf) 双栏学术论文排版"
 
 FONT = 'Times-Roman'

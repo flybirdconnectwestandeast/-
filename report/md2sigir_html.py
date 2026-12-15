@@ -317,16 +317,16 @@ def convert(md: str):
   <h1 class="acm-title">%s</h1>
   <div class="acm-authors">
     <div class="acm-author">
-      <div class="author-name">成员 1（[姓名]）</div>
-      <div class="author-affil">学号：[学号]</div>
-      <div class="author-affil">推荐系统课程研究小组</div>
-      <div class="author-email">[学校 / 学院]</div>
+      <div class="author-name">李斯昊</div>
+      <div class="author-affil">学号：24334071</div>
+      <div class="author-affil">小组 17</div>
+      <div class="author-email">中山大学 / 人工智能学院</div>
     </div>
     <div class="acm-author">
-      <div class="author-name">成员 2（[姓名]）</div>
-      <div class="author-affil">学号：[学号]</div>
-      <div class="author-affil">推荐系统课程研究小组</div>
-      <div class="author-email">[学校 / 学院]</div>
+      <div class="author-name">邓宇鹏</div>
+      <div class="author-affil">学号：24334027</div>
+      <div class="author-affil">小组 17</div>
+      <div class="author-email">中山大学 / 人工智能学院</div>
     </div>
   </div>
 </header>
