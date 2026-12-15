@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Collect ReChorus run logs into one CSV without duplicate columns or missing seeds.
 
-Usage:  python _collect_results.py [log_dir=../log] [out=../results_all.csv]
+Usage:  python _collect_results.py [log_dir=../log] [out=../results_clean.csv]
 """
 import csv
 import glob
@@ -14,6 +14,7 @@ KEYS = [
     'cl_rate', 'eps', 'tau',
     'b2', 'reg_weight', 'ssl_reg', 'ctra', 'keep_rate', 'sub_rate', 'refresh_steps',
     'reg_mode', 'pnn_init', 'share_pnn',
+    'decouple_dec', 'mae_weight', 'sym_norm', 'true_cir', 'tau_cl',
     'epoch', 'early_stop', 'main_metric', 'test_all', 'num_neg',
 ]
 
@@ -76,7 +77,7 @@ def parse(path):
 
 def main():
     log_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join('..', 'log')
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join('..', 'results_all.csv')
+    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join('..', 'results_clean.csv')
     files = sorted(glob.glob(os.path.join(log_dir, '**', '*.txt'), recursive=True))
     rows = []
     for f in files:

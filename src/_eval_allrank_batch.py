@@ -15,11 +15,12 @@ DATA_DIR = os.path.join(BASE, "data")
 OUT_CSV = os.path.join(BASE, "results_allrank_5seed.csv")
 
 MODELS = [
-    ("gformer", "GFormer", 1),
-    ("simgcl", "SimGCL", 0),
-    ("lightgcn", "LightGCN", 0),
-    ("bprmf", "BPRMF", 0),
-    ("directau", "DirectAU", 0),
+    ("da", "GFormerPlus", 1, "GFormer-DA", os.path.join(BASE, "model", "GFormerDA"), "{tag}_da_s{s}.pt"),
+    ("gformer", "GFormer", 1, "GFormer", MDL_DIR, "main_{tag}_gformer_s{s}.pt"),
+    ("simgcl", "SimGCL", 0, "SimGCL", MDL_DIR, "main_{tag}_simgcl_s{s}.pt"),
+    ("lightgcn", "LightGCN", 0, "LightGCN", MDL_DIR, "main_{tag}_lightgcn_s{s}.pt"),
+    ("bprmf", "BPRMF", 0, "BPRMF", MDL_DIR, "main_{tag}_bprmf_s{s}.pt"),
+    ("directau", "DirectAU", 0, "DirectAU", MDL_DIR, "main_{tag}_directau_s{s}.pt"),
 ]
 
 DATASETS = [
@@ -51,10 +52,10 @@ def main():
 
         print(f"\n==================== {ds_name} (All-Rank 5 Seeds) ====================")
         by_model = {}
-        for m_key, m_cls, spnn in MODELS:
+        for m_key, m_cls, spnn, disp_name, ckpt_dir, ckpt_fmt in MODELS:
             p_r20, p_n20, r_hr20, r_n20 = [], [], [], []
             for s in range(5):
-                ckpt = os.path.join(MDL_DIR, f"main_{tag}_{m_key}_s{s}.pt")
+                ckpt = os.path.join(ckpt_dir, ckpt_fmt.format(tag=tag, s=s))
                 if not os.path.exists(ckpt):
                     continue
                 cli = _Args(DATA_DIR, ds_name, emb_size=32, n_layers=2, share_pnn=spnn)
@@ -69,7 +70,7 @@ def main():
                 r_hr20.append(rp["HR@20"])
                 r_n20.append(rp["NDCG@20"])
                 rows.append({
-                    "dataset": ds_name, "model": m_cls, "seed": s,
+                    "dataset": ds_name, "model": disp_name, "seed": s,
                     "paper_Recall@10": f"{pp['Recall@10']:.4f}",
                     "paper_NDCG@10": f"{pp['NDCG@10']:.4f}",
                     "paper_Recall@20": f"{pp['Recall@20']:.4f}",
@@ -80,11 +81,11 @@ def main():
                     "rechorus_NDCG@20": f"{rp['NDCG@20']:.4f}",
                 })
             if p_n20:
-                by_model[m_cls] = {
+                by_model[disp_name] = {
                     "p_r20": np.array(p_r20), "p_n20": np.array(p_n20),
                     "r_hr20": np.array(r_hr20), "r_n20": np.array(r_n20),
                 }
-                print(f"  {m_cls:<10} | PAPER Recall@20={np.mean(p_r20):.4f}±{np.std(p_r20,ddof=1):.4f} "
+                print(f"  {disp_name:<10} | PAPER Recall@20={np.mean(p_r20):.4f}±{np.std(p_r20,ddof=1):.4f} "
                       f"NDCG@20={np.mean(p_n20):.4f}±{np.std(p_n20,ddof=1):.4f} | "
                       f"RECHORUS HR@20={np.mean(r_hr20):.4f}±{np.std(r_hr20,ddof=1):.4f} "
                       f"NDCG@20={np.mean(r_n20):.4f}±{np.std(r_n20,ddof=1):.4f}")

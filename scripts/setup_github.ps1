@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   把本仓库推送到你自己的 GitHub / Gitee 仓库（一次性配置）。
 
@@ -14,8 +14,8 @@ param(
   [Parameter(Mandatory=$true)][string]$RepoUrl,
   [string]$UserName = '',
   [string]$UserEmail = '',
-  [string]$Branch = 'gformer-coursework',
-  [string]$RemoteName = 'mine',
+  [string]$Branch = 'main',
+  [string]$RemoteName = 'origin',
   [switch]$DryRun
 )
 

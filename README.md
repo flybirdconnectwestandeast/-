@@ -1,6 +1,6 @@
 > **课程作业说明（2026 秋 · 机器学习期末大作业）**
-> 本仓库在 ReChorus 2.0 基础上复现了 SIGIR'23 的 **GFormer**，并在框架自带的两个数据集上与 3 个同类别算法做了统一协议对比。
-> 新增代码、复现命令与结果说明见 **[README_GFormer.md](README_GFormer.md)**，完整报告见 **[report/GFormer_reproduction_report.md](report/GFormer_reproduction_report.md)**。
+> 本仓库在 ReChorus 2.0 基础上复现了 SIGIR'23 的 **GFormer** 并提出解耦对齐改进模型 **GFormer-DA**，在框架自带的两个数据集（`Grocery_and_Gourmet_Food`、`ML_1MTOPK`）与原论文基准（`lastfm`）上与 5 个同类别算法（`BPRMF`、`LightGCN`、`BUIR`、`DirectAU`、`SimGCL`）完成了 5 种子统一协议对比及跨框架（官方 PyTorch vs ReChorus 2.0）对照。
+> 仓库目录分层、复现命令与结果说明见 **[README_GFormer.md](README_GFormer.md)**，完整报告见 **[SIGIR 双栏版 PDF](report/GFormer_reproduction_report_sigir.pdf)** / **[标准单栏版 PDF](report/GFormer_reproduction_report.pdf)**。
 ![logo](./docs/_static/logo2.0.png)
 ---
 

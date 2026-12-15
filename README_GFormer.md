@@ -7,7 +7,33 @@
 - Python 3.10，PyTorch 2.7.1+cu118，numpy 2.2.6，scipy 1.15.3，networkx 3.4.2
 - 安装依赖：`pip install -r requirements.txt`
 
-## 2. 新增与修复的核心文件
+## 2. 仓库目录分层与核心文件
+
+```text
+ReChorus/
+├── README.md                              # ReChorus 2.0 框架总览与作业入口
+├── README_GFormer.md                      # GFormer 复现、改进与一键运行指南
+├── requirements.txt                       # Python 依赖清单
+├── results_clean.csv                      # 全部干净实验汇总（含 5 种子主对比、消融、稀疏/抗噪与 GFormer-DA）
+├── results_allrank_5seed.csv              # 双数据集 6 模型 × 5 种子双口径全库排序（All-Rank）汇总
+├── data/                                  # 数据集目录（格式规范见 data/README.md）
+│   ├── Grocery_and_Gourmet_Food/          # ReChorus 自带稀疏电商基准（已随仓附带）
+│   └── MovieLens_1M/build_ML_1MTOPK.py    # ML_1MTOPK 构造脚本
+├── src/                                   # 核心源码（框架分层规范见 src/README.md）
+│   ├── main.py                            # ReChorus 统一命令行入口
+│   ├── helpers/                           # Reader / Runner 调度层（含 GFormerRunner.py）
+│   ├── models/general/                    # 通用推荐模型层（GFormer / GFormerPlus / SimGCL / 消融与基线）
+│   └── _*.py                              # 批量实验、双口径全库评测、RQ6 注意力与统计脚本
+├── report/                                # 实验报告、实测插图与 PDF 编译脚本
+│   ├── GFormer_reproduction_report.md     # 报告 Markdown 源文件
+│   ├── GFormer_reproduction_report_sigir.pdf  # ACM SIGIR 双栏会议版 PDF（6 页）
+│   ├── GFormer_reproduction_report.pdf    # 标准单栏学术版 PDF（9 页）
+│   ├── figs/                              # 9 张实测高精度插图
+│   └── make_figures.py / md2sigir_html.py / md2html.py
+└── scripts/setup_github.ps1               # GitHub 推送辅助脚本
+```
+
+### 核心新增与修改文件说明
 
 | 文件 | 说明 |
 |---|---|
@@ -74,4 +100,4 @@ python src/_validate_gformer_plus.py stage2
 - ACM SIGIR 双栏会议版报告：[report/GFormer_reproduction_report_sigir.pdf](report/GFormer_reproduction_report_sigir.pdf)
 - 标准单栏学术版报告：[report/GFormer_reproduction_report.pdf](report/GFormer_reproduction_report.pdf)
 - 报告 Markdown 源码与制图/排版脚本：`report/GFormer_reproduction_report.md`、`report/make_figures.py`、`report/md2sigir_html.py`、`report/md2html.py`
-- 实验汇总数据：`results_clean.csv`、`results_allrank_5seed.csv`、`results_all.csv`
+- 实验汇总数据：`results_clean.csv`、`results_allrank_5seed.csv`
